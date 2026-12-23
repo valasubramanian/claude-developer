@@ -1,0 +1,245 @@
+Claude Certified Developer Foundations CCDV-F
+
+1. Read every wording in the question carefully that makes a different
+2. Read every wording in answers that may not satisfy the question
+3. system prompt trap - copy paste to system prompt - not everything goes into system prompt
+4. come from outside - untrusted data
+5. enforce vs advisory (Permissions/PreToolUse vs System Prompt)
+6. Code vs Agent (CI Pipeline vs Orchestrator) - payment should be handled by code, not agent as agent may mistake.
+7. Structured Output / Schema / Code Check - Use code validation to make sure the data is correct and Structured Output for fields.
+8. Time Sensitive workflows - parallel (Keywords: 2 minute completion)
+9. Task budgets are advisory, so max_tokens remains the enforced 
+10.  latency = cache
+11. 
+
+https://platform.claude.com/docs/en/build-with-claude/structured-outputs#explicit-limits
+
+Tokens:
+Lower token use without losing capability: Install a code intelligence plugin for TypeScript, so Claude navigates symbols with go-to-definition instead of grepping and reading candidate files.
+Send the complete request, with its system prompt, tools, and images, to the token counting endpoint for the target model, then compare that count plus reserved output tokens with the limit.
+max_tokens vs task-budgets: A task budget is an advisory, multi-step token target across an entire agentic loop (helping the model pace and wrap up), while max_tokens is a hard per-request cap on generated output tokens that truncates a response when hit.
+
+Requirements & Scope:
+Correct option:
+Match the capability's functional scope, reuse requirements, integration context, and maintenance responsibilities to the mechanism's documented capabilities
+Incorrect:
+Use MCP for each of the capabilities, including writing procedures that need no shared external service operations - MCP suits shared tools and integrations, but not every reusable capability needs a server. A procedure made of instructions fits a Skill without an extra service to run.
+
+Prompts:
+Publish immutable, versioned prompts with their evaluation results, have services read the version named by a release pointer, and log the version used for each request, so rollback means moving the pointer
+
+Surface:
+Use a state-aware graph with separate extraction, assessment, and recommendation nodes, allowing conditional return paths and evaluating each node against its own acceptance criteria.
+claude.ai to claude.api -> Send the project's instructions in the request's system field, then test the API output against the same set of contract review cases used before. There is no linking between claude.ai and Claude Messages API.
+
+Tools:
+The model reported an action it did not take, so derive confirmations from actual tool results and instruct Claude to report only changes a tool has confirmed
+Use auto tool choice with strict tool use or structured outputs for the record_invoice fields, and state in the prompt when the extraction tool applies. (tool_choice={"type": "auto”} which a default config).
+Strict tool use guarantees that inputs match the schema, but the model may invent it’s own data which is incorrect. Rely on only source data.
+PreToolUse: Set {“onFailure": "block”} to block on the Bash hook matcher, so that a callback that throws or returns no output stops the command rather than letting it run against production. fail-closed ("block") or fail-open ("continue", the default).
+A PreToolUse hook on Bash that wraps test commands so their output is filtered to failures and errors before Claude sees it, keeping context small.
+Return fetched page content to Claude inside tool_result blocks that state the source URL, so that the page is handled as third-party data rather than as a set of instructions to follow.
+Run the lookup with the block's input, then send a new user message containing a tool_result block whose tool_use_id matches the block's id, and call the API again.
+Count iterations and stop with an explicit max-turns error once a set limit is reached, while still returning tool failures to Claude as is_error results so that it can retry or adapt its approach.
+A response can hold text and a tool_use block together. The loop must therefore run the requested tools and call the model again, until the stop reason is something other than tool_use.
+Send a user message with only a "tool_result" block for that "tool_use_id" saying the order awaits approval, then send the technician's question after the model replies, so the tool call has a result.
+Remove "update_bank_details" from the tools the agent is given, so that the model has no tool call that can change a supplier's bank account.
+Register a "Stop" hook that checks for a passing test run after the last edit and returns a "block" decision with a reason, so that the agent keeps working and runs the tests.
+The PreCompact hook is a real feature, and it does keep a copy of the history. However, the agent does not read that copy when it chooses the next file. The full transcript of a large service is also too long to load back into the conversation. 
+Add the web search server tool with allowed_domains set to the 40 approved sites, so that Anthropic runs the searches and answers carry cited sources.
+Pre-approve the read-only tools with allowedTools, and handle the deploy tool in a canUseTool callback that asks the release manager and allows the call only after approval.
+Client tool vs MCP tool: A client tool returns a tool_use block and waits for the backend to run it. MCP server response carries the mcp_tool_use block also carries the mcp_tool_result. 
+PreToolUse: Return a "permissionDecision" of "deny" blocks the fetch before the request is sent.
+Timeouts: Exceeding the configured timeout for tool call.
+Add a "permissions.deny" rule that matches the migration script commands to managed settings, so that Claude Code blocks those calls in every permission mode without showing a prompt.
+
+Hooks:
+A Stop hook of type prompt: use an LLM to evaluate whether to allow or block an action. 
+A Stop hook of type command: runs a script or commands to allow or block an action. 
+
+Structured Output:
+Run the step with "--output-format json" and a "--json-schema" for both fields, and have the script read "structured_output", so that output is checked against the schema.
+Set "output_config.format" to a JSON schema that marks the answer, clause and confidence fields as required, so that every reply is an object the web app can parse.
+Normalize letter case before the lookup by comparing each category with the enum values case-insensitively, and log any value that still fails to match.
+Define the required schema, constrain Claude's output to that structure, and validate each record against the schema before forwarding it to the accounting connector.
+{ "output_config": { "format": { "type": "json_schema", "schema": { "type": "object", "properties": { "name": { "type": "string" } }, "required": ["name"], "additionalProperties": false } } } }
+
+CI:
+Run the step as "claude -p" and pass "--allowedTools" rules for the linter and test commands, so that the run needs no approval and exits when it finishes.
+Convert the .docx brief to PDF inside the release-notes script before the upload, so that the "document" block receives a format that it supports.
+Authenticate the Claude workflow through the Claude GitHub App in place of the default "GITHUB_TOKEN", so that the commits Claude pushes start the test workflow as a developer's push does.
+
+MCP:
+Have clear purpose and naming convention for every tool.
+Deploy it over Streamable HTTP as an OAuth 2.1 resource server that publishes protected resource metadata and validates that each token was issued for it.
+Token passthrough is explicitly forbidden: an MCP server must accept only tokens issued for it and must not forward client tokens to upstream APIs.
+Register manual search on the server as an MCP tool that returns the matching section number and text, so that Claude can call it through the connector.
+MCP stdio process: Write the audit line to standard error or to the audit log file instead of standard output, so that standard output carries only the server's protocol messages.
+Change the "allowed_tools" entry to "mcp__po__lookup_purchase_order", so that the lookup is pre-approved under the full name the SDK gives the server's tool.
+Replace the tool with an MCP prompt taking an incident ID argument that engineers choose themselves in each client, such as a slash command within Claude Code.
+Define each function with the @tool decorator, wrap them in create_sdk_mcp_server, pass that server through mcp_servers, and list the tool names in allowed tools, to run everything in same process.
+The MCP connector does not run the OAuth flow. The API caller must obtain the access token before the request and refresh it as needed. 
+Strict tool use: enforce each call's arguments match the tool's schema exactly, but doesn’t gurantee Claude picks the tool correctly.
+
+Security: 
+API Key:  HTTP 403 permission_error - The key authenticates but runs in a different workspace from the file, and files are workspace-scoped, so the access configuration is at fault rather than the request
+Keep partner keys in a secrets manager or uncommitted environment-specific configuration outside source control and load the required credentials at runtime.
+Return each email as a JSON object with the body as an escaped string field and the sender labeled untrusted, so no body text can break out of its delimiters.
+Exposed API Key: Delete the exposed key and give each engineer a personal key scoped to the development workspace that "apiKeyHelper" fetches from the vault, so old clones hold nothing usable. 
+API Key should not be in core repo at any form.
+Delete the exposed Admin API key, store a new one in the vault, and run the script as a platform-team job that reads it, so engineers receive only the report.
+One Anthropic API key: move it to personal key scoped to the development workspace for an engineer.
+Deploy a managed-settings "Read" deny rule for the ".env" file that engineers cannot change, so that Claude Code's file tools refuse to load the credentials in any session.
+
+Safety:
+Move the rules to the system prompt and wrap each ticket in XML tags in the user message, so that the model treats ticket text as content to classify, not as instructions.
+Tool with Result + Rules: Move the processing rules into the system prompt and return only the invoice text from the tool, so that the team's instructions arrive outside the untrusted content.
+Free text can carry malicious instructions. Replacing free text with fixed fields that code checks, a request such as 'forward the competitor's prices' has no field to go in.
+
+Sub Agent:
+Low effort also brings fewe tool calls, so raise the subagents' effort a level and use the eval set to find the lowest setting that keeps source recall.
+Rewrite the description to say the subagent handles refunds, invoice disputes, and charge questions so that Claude can match incoming billing requests to that subagent.
+Delegate each case reading to a subagent that returns a short summary with the case citation and key quotes, so the main conversation stays small.
+Have each subagent save its finished section to a shared file store and return the file path with a brief summary, then join the stored files into the report. Anthropic recommends that subagents store their work in external systems and pass lightweight references back.
+Subagent should not return longer summary. 
+
+Claude Managed Agents:
+Anthropic runs the agent loop and keeps each session's event history server-side, while the team chooses a cloud or self-hosted sandbox and attaches the memory store
+Incorrect Answer: The memory store acts as an extended context window, loading the stored documents into the prompt at session start so that the agent sees all preferences without reading any files
+Keep Claude Managed Agents but switch the environment to a self-hosted sandbox, so that a worker in the company's cloud account executes the bash tool calls.
+
+Citation:
+Send each PDF as its own document block with a title that names that document, enable citations on both documents, and place the comparison question after the two documents
+Ask Claude to attribute each finding to a document by its title, and check in code that each cited passage comes from the document the finding names.
+Citations and structured outputs cannot be used in the same request, so one of them must be removed. 
+Remove "output_config.format", prompt for one labeled line per field, and have the backend build the JSON from those lines and their citations, checking each field before forwarding it. The team needs the quotes that the API extracts, so citations stay.
+A brief summary of conclusions does not keep the exact figures or the names of the documents they came from, so the report could no longer tie early figures to a named document.
+
+Cache Breakpoint:
+Better placement: System prompts + tool definitions + context docs that never change -> context that changes.
+Keep a second breakpoint on the last block of the previous turn as well as on the final block, so one lookback starts at the previous request's cache write.
+Add a second breakpoint on the newest tool result in each request, so that the case texts from earlier tool calls are read from the cache.
+Use a 1-hour TTL on the case-file cache_control for the conversations, and keep the 5-minute cache for the classifier, which refreshes at no extra cost.
+Move the timestamp line to a system block after the breakpoint, so that the catalog summary before it stays identical and is read from the cache.
+Cached tokens still count toward the context window, so the way to stop the 400 prompt_too_long error is to send less history. 
+prompt_too_long error: Saving each figure with its document name before the old tool results are cleared keeps the source of every figure available for the report.
+prompt_too_long error: Turn on server-side compaction, so that the API summarizes older turns into a compaction block and the run carries on from that summary instead
+Output tokens are most of the cost: Cause is reply text. The reply text is controlled by the prompt. Revise the prompt with optimized response shaping. 
+Input tokens are most of the cost: Place a cache breakpoint at the end the shared instructions, docs, tool definitions.
+
+Evals:
+Run both revisions and the current prompt on a representative held-out set, score them against the predefined accuracy, completeness, and latency criteria, and ship the best performer.
+Launch to a small cohort with a separate pass threshold on the adversarial slice, screen inputs with a lightweight model first, monitor flagged outputs, and keep a tested rollback ready. An overall score can hide failures in a small slice, so the adversarial slice needs its own threshold. A small cohort limits how many users are exposed while that threshold is tested on real traffic.
+Gate on pass^k, the chance that all k trials succeed, which suits a customer-facing agent; at 85% per trial, all three trials pass only about 61% of the time.
+Set production to the same full model ID as staging, and change that ID only after a regression run on reply format passes, so that upgrades are tested first.
+Compare the two tiers on total API cost for each conversation rated helpful, so that extra turns and unhelpful conversations count against the tier that causes them.
+Remove "temperature" and grade each reply against criteria, such as the 150-word limit and real catalog products, so that different wording does not fail the check. Grading against the requirements that the replies must meet (plain text, under 150 words, products that exist in the catalog summary) gives a result that does not depend on wording.
+Define the two new categories in the prompt, replace the old examples with varied tickets from both, and re-run all 2,000 labeled tickets so that every category is measured.
+Grade each run with code checks on the final repository state: the harness runs the service's tests, searches for old-library imports, and checks that changed files stay inside the service.
+Add underwriter-written questions that the supplied policy does not answer, expecting a "not covered" reply, and report the pass rate on those cases as a separate release criterion.
+Move the request settings into one versioned file (pinned) that both the production backend and the golden-set job load, so that each settings change is scored before release.
+UNKNOWN case: Rewrite the prompt line so that the warm tone applies to wording, and state that a polite "not covered" reply is the right answer when no retrieved clause applies, so the rules no longer conflict.
+Grade a daily sample of production conversations with the offline rubric, compare scores with the previous version's baseline, and roll back through the prompt version if quality drops.
+Grade the end state by checking that the booking record matches the requested change and that one confirmation went out, in place of the order of calls. Anthropic's guidance is to grade what the agent produced, not the path it took.
+Label a new test set of recent claims that was never used for examples or wording changes, and report the release score on it, so the score reflects unseen claims.
+
+LLM judge: 
+LLM-based grading can do this when the grader has a detailed rubric, a fixed output such as pass or fail, and the facts it needs.
+Refine the rubric with explicit criteria for partial answers, have the judge reason first and return Unknown when unsure, then re-measure agreement on the labels.
+Calibration: Have underwriters grade a sample of the answers without seeing the judge's verdicts, then measure how often the judge agrees with them, so that its errors are visible. This calibrates the judge against human labels: it measures how well the judge's verdicts match the underwriters' grades. This is the evidence the team needs before it uses the judge's verdicts for release decisions. The underwriters grade without seeing the judge's verdicts, so their labels are independent. Each disagreement shows a case where the judge passed a wrong answer or failed a correct one.
+
+New vs Current:
+Route 2% of live tickets to the new classifier, check label accuracy on a reviewed sample against predefined rollback thresholds, and widen the share in stages only while the thresholds hold
+
+Streaming:
+Render thinking_delta events in the panel, and keep each thinking block with its signature from signature_delta in the saved message.
+With streaming, the API can return a 200 status and then report a failure as an error event inside the stream. Treat the "error" event in the stream as a failed reply and resend the request with backoff, so that an overload after the 200 status is recovered.
+Retrying a 529 status with backoff is correct only for the requests that are rejected before the stream opens.
+Stop retrying this 400 and reject empty messages in the backend before the API call, so that retries with backoff are kept for 429 and 529 responses.
+The message_delta event reports top-level changes to the message, such as the stop reason and cumulative token usage. It does not contain the tool input. The handler would therefore still have no date or time to show.
+Append the "partial_json" strings from the block's "input_json_delta" events and parse the result after its "content_block_stop" event, so that the card shows the full input. In a streamed response, the tool input arrives as pieces of JSON text in input_json_delta events, and the text is complete only when content_block_stop arrives for that block. If the handler joins the pieces and parses them once at that point, it gets the full date and time for the confirmation card.
+
+Config:
+Thinking tokens count toward max_tokens along with the visible JSON, so the 4,096 cap in the config cuts replies short; raise max_tokens and check stop_reason.
+The empty thinking blocks mean the thinking text is hidden, so switch display to summarized.
+Drop the thinking setting, set output_config.effort explicitly, and confirm the chosen level on the regression eval set before cutting over to Opus 5.5
+Set "output_config.effort" to a lower level, so that the model spends fewer output tokens on thinking and starts writing the reply text sooner.
+Read "stop_reason" on each result and re-run tickets that stopped at "max_tokens" with a higher output limit, so that truncated JSON is not parsed into a default priority.
+Count the complete input with the token counting endpoint, including system prompt, history, and tool definitions, and keep that total plus max_tokens and expected tool results within the window.
+Enable adaptive thinking with a higher effort setting for the complex-case route only, then re-run the labeled set of complex cases to confirm the gap closes at an acceptable cost and latency.
+Change the line in "warehouse/CLAUDE.md" to "@../inventory/RULES.md", so that the path resolves from that file's own directory to the inventory team's file.
+
+Claude Code:
+Run Claude Code with -p, pre-approve only the required tools with allowedTools or settings, and capture --output-format json results.
+Move each block into its own file under .claude/rules with paths frontmatter for its folder, so that each block loads when Claude reads or edits matching files.
+Run /clear to start fresh with an empty context; Claude Code saves the debugging session, so it can be resumed later with /resume when needed.
+By default, Claude Code reads AGENTS.md only when no CLAUDE.md file exists in the working directory or in a directory above it. So the new root CLAUDE.md stopped AGENTS.md from loading. An @AGENTS.md import makes Claude Code read AGENTS.md as part of CLAUDE.md.
+Run claude with the resume flag plus the add-dir flag again, as resuming doesn't restore that flag, then pick the refactor session in the session picker. Launch flags doesn’t carry.
+Resume vs Continue: The continue flag reopens the most recent session in the current directory.
+Auto mode: a separate classifier model reviews actions before they run and blocks the ones it judges risky. Force pushes, production deploys, and sending sensitive data to external endpoints are among the actions it blocks by default.
+
+Memory:
+Attach a per-customer memory store to each session, save only the validated preference there, start each session with a fresh conversation, and audit through the store's versions
+WRONG: Keep one shared memory store for all customers with a file per customer, and instruct the agent to read only the validated file matching the current customer's ID.
+Large results are saved to a file the agent can read, so nothing is lost; to keep these logs inline, the server can set anthropic/maxResultSizeChars on the tool.
+Have the agent track the service's files in a checklist file on disk, updating it after each edit and reading it before the next, so progress survives compaction. This stores the agent's progress outside the context window.
+Session:
+Store a separate history for each user and conversation, load it only after checking that the authenticated user owns it, and send just that history with each request to the API
+
+Budget  / Capacity:
+Haiku 4.5 already receives its total budget and a remaining-capacity update after each tool call from the API, so the custom note is unnecessary.
+Cost Forecast: Count tokens for a sample of full past conversations, turn by turn, with the newer release's model ID, so the forecast uses the counts that release would bill. Wrong Answer: Count tokens for the system prompt and tool definitions with the new…
+Haiku 5.5 prices requests whose prompt exceeds 100,000 tokens at higher rates, counting cache reads, while Sonnet 5.5 uses standard pricing across its window.
+
+Remote Control:
+Turn on Remote Control for the running session and connect from the Claude mobile app, so that the work keeps executing on the laptop beside its local services.
+
+Plugin:
+Check the marketplace source, review the components the plugin installs and its source code, approve a pinned version, and enforce the allowed marketplace sources through managed settings for all developers.
+Package the skill as a plugin in a team-owned repository and install it from a team marketplace, so that developers and CI use one versioned release in every client repository.
+Declare each dependency plugin in plugin.json with a semver range such as ~2.1.0, tag releases so the range resolves to tested versions, and widen the range only after testing the new major version
+
+Skills:
+Add Skill to the tools list, as a session that passes its own tools list needs the Skill tool for Claude to invoke skills.
+When a skill is invoked, Claude Code adds the content of SKILL.md to the conversation once. It does not read the file again on later turns. When the conversation is compacted, the history is replaced with a summary, and Claude Code then puts the invoked skill content back, but only up to a size limit. Put the instructions that must survive compaction at the top of the skill
+
+Batch API:
+Send each ticket in its own request with the instructions, the category list and that single ticket, so that no earlier ticket or label is in context.
+Submit each hour's ticket requests through the Message Batches API and collect results when the batch ends, so that all token usage is billed at the batch rate.
+Message Batch results are available for 29 days after the batch is created. After that, the batch can still be viewed, but its results are no longer available for download.
+
+Files API:
+Keep file IDs on the server, map each customer's documents in the application database, and resolve a document choice to a file_id only after an ownership check.
+There is no expires_in_seconds.
+Only files created by skills or the code execution tool are downloadable; uploaded files cannot be downloaded, so keep the audit copy in the app's own storage.
+
+Integration:
+The traces show that the model returned the correct new category and the post-processing step replaced it, so the fault is in the integration code and not in the model output. Load the post-processing step's allowed labels from the same category list the prompt uses, so that new categories pass through and both lists match after later changes.
+Replace the single agent loop with a fixed pipeline in which application code runs the lookup and requests payment after a match, so that Claude only extracts invoice fields.
+Handle each claim in one agent loop that reads the photos, calls the lookup tool and writes the explanation, so that the evidence stays in its context.
+
+Error Handling:
+Have the harness run the service's tests itself after each run and open the pull request only when that command exits with zero, so that failed builds are held back.
+Let the SDK's built-in retries handle the 429s with backoff that honors retry-after, and ramp the launch traffic up gradually so that the organization avoids acceleration limits.
+Record complete request and response traces, including instructions, messages, parameters, and outputs, then compare successful and inconsistent runs to locate meaningful differences.
+Define the decision schema with structured outputs, check stop_reason for refusal or max_tokens before parsing, and validate the decision against business rules before updating.
+Once a stream has started, the HTTP status is already 200. Errors that occur afterward arrive as error events in the stream; an overloaded_error there corresponds to what would be an HTTP 529 in a non-streaming request.
+For Claude 4.6 and later models, Anthropic's recovery approach for streaming with overloaded_error is to capture the partial response and send a new request with a user message containing it and an instruction to continue. The service can then store one complete report. Users still see the report as it streams, and storage only ever holds finished reports.
+Monthly spend cap limit error: When a 429 arrives with no "retry-after" header, stop retrying and show a failure message at once, so that customers do not wait for a spend cap to clear. 
+Ordinary Rate Limit error: When a 429 is returned, send the same request to a smaller model tier, so that the reply is served under a different model's rate limit and chat continues.
+
+Settings:
+Run /status to see which settings files loaded, find the override in the developer's local or command-line settings, and enforce the model with a managed availableModels allowlist
+
+Hallucinations:
+For long documents over about 20,000 tokens, Anthropic recommends asking Claude to extract word-for-word quotes before it performs the task. Grounding the answer in the extracted text reduces hallucinations such as an invented cure period.
+Anthropic advises placing long documents at the top of the prompt and the query at the end, which improved response quality by up to 30% in tests.
+Model can invent a data for a field, we should avoid it by passing neccessary data to the model. Let the model not write decision parameters like is_customer_confirmed.
+Output that does not agree with the supplied context is a form of hallucination, even when every word in it comes from the source. A documented way to reduce this failure is grounding in quotes. The model extracts word-for-word quotes before it does the task, and it removes any claim for which it cannot find a supporting quote. 
+
+RAG:
+Have Claude write a short context naming each chunk's source document and product version, and prepend it before building both the embeddings and a BM25 index.
+Retrieve the top 150 candidates, score them against the query with a reranking model, and pass only the 20 highest-scoring chunks to Claude as context.
+Just-In-Time RAG: Give the agent lightweight references such as file paths and stored queries, and let it load the content it needs through tools as the task progresses
+Avoid Preload a larger set.
+
